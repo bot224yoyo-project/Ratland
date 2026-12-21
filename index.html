@@ -10,7 +10,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
   <style>
+    @property --accent { syntax: "<color>"; inherits: true; initial-value: #3df5c4; }
+    @property --accent2 { syntax: "<color>"; inherits: true; initial-value: #2b8cff; }
     :root {
+      --accent2: #2b8cff;
       --bg: #0b0d14;
       --panel: rgba(20, 24, 38, .72);
       --line: rgba(238, 241, 251, .12);
@@ -109,14 +112,63 @@
     .playing .list li.active .bars i { animation: eq .8s ease-in-out infinite alternate; }
     .playing .list li.active .bars i:nth-child(2) { animation-duration: 1.1s; }
     .playing .list li.active .bars i:nth-child(3) { animation-duration: .9s; }
+    /* Theme: accent colors animate between tracks */
+    .backdrop::before { content: ""; position: absolute; inset: 0; z-index: 1;
+      background: radial-gradient(60% 50% at 20% 10%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 70%),
+                  radial-gradient(55% 45% at 85% 90%, color-mix(in srgb, var(--accent2) 26%, transparent), transparent 70%); }
+    .bar > i { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+    .speaker { background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+    .speaker:hover { filter: brightness(1.1); }
+    .label, .list li.active .n { color: var(--accent); }
+    .eq i, .list .bars i { background: linear-gradient(to top, var(--accent), var(--accent2)); }
+    :root { transition: --accent 1.2s ease, --accent2 1.2s ease; }
+
+    .style-btn { all: unset; position: fixed; top: 12px; right: 12px; z-index: 5; cursor: pointer; display: flex; align-items: center; gap: 8px;
+      padding: 8px 14px; border-radius: 999px; font-size: 12px; letter-spacing: .08em; color: var(--text);
+      background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); transition: border-color .2s; }
+    .style-btn:hover { border-color: var(--accent); }
+    .style-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .style-btn i { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+
+    /* Style: neon */
+    [data-style="neon"] { --panel: rgba(8, 10, 18, .82); }
+    [data-style="neon"] .player, [data-style="neon"] .list, [data-style="neon"] .cover {
+      border-radius: 10px; border: 1px solid var(--accent);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent), 0 0 28px color-mix(in srgb, var(--accent) 35%, transparent); }
+    [data-style="neon"] .title { text-transform: uppercase; letter-spacing: .06em; text-shadow: 0 0 14px color-mix(in srgb, var(--accent) 60%, transparent); }
+    [data-style="neon"] .speaker { box-shadow: 0 0 24px var(--accent); }
+    [data-style="neon"] .list li button, [data-style="neon"] .list img { border-radius: 4px; }
+
+    /* Style: vinyl */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    [data-style="vinyl"] .cover { border-radius: 50%; animation: spin 9s linear infinite paused;
+      box-shadow: 0 24px 60px rgba(0,0,0,.6), 0 0 0 10px #0a0a0f, 0 0 0 11px var(--line); }
+    [data-style="vinyl"] .playing .cover, .playing[data-style="vinyl"] .cover { animation-play-state: running; transform: none; }
+    [data-style="vinyl"] .cover::before { content: ""; position: absolute; z-index: 2; left: 50%; top: 50%; width: 16%; aspect-ratio: 1;
+      transform: translate(-50%, -50%); border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 70%, transparent); }
+    [data-style="vinyl"] .eq { display: none; }
+    [data-style="vinyl"] .player, [data-style="vinyl"] .list { border-radius: 28px; }
+
+    /* Style: aurora */
+    @keyframes drift { 0% { background-position: 0% 50%; } 100% { background-position: 100% 50%; } }
+    [data-style="aurora"] { --panel: rgba(255, 255, 255, .07); --line: rgba(255, 255, 255, .18); }
+    [data-style="aurora"] .backdrop::before { background: linear-gradient(120deg, var(--accent), var(--accent2), var(--accent)); background-size: 200% 200%;
+      opacity: .38; animation: drift 10s ease-in-out infinite alternate; }
+    [data-style="aurora"] .player, [data-style="aurora"] .list { border-radius: 32px; }
+    [data-style="aurora"] .cover { border-radius: 32px; }
+    [data-style="aurora"] .title { background: linear-gradient(90deg, var(--text), var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    @media (prefers-reduced-motion: reduce) { [data-style="vinyl"] .cover, [data-style="aurora"] .backdrop::before { animation: none; } }
+
     #yt { position: fixed; left: -9999px; width: 1px; height: 1px; }
 
-    @media (max-height: 640px) { .cover { width: min(180px, 48vw); } main { gap: 12px; padding: 12px; } }
+    main { padding-top: 64px; }
+    @media (max-height: 640px) { .cover { width: min(180px, 48vw); } main { gap: 12px; padding: 64px 12px 12px; } }
     @media (prefers-reduced-motion: reduce) { .cover, .eq i { transition: none; animation: none; } .eq i { height: 14px; } }
   </style>
 </head>
 <body>
   <div class="backdrop" aria-hidden="true"><i id="backdrop"></i></div>
+  <button class="style-btn" id="styleBtn" type="button" aria-label="Đổi phong cách giao diện"><i aria-hidden="true"></i><span id="styleName">Tự động</span></button>
   <main id="app">
     <div class="cover">
       <img id="art" src="cover-idle.png" alt="Ảnh bìa bài hát" width="640" height="640">
@@ -205,6 +257,39 @@
 
     let userPaused = false;
 
+    const PALETTES = [
+      ["#3df5c4", "#2b8cff"], ["#ffd84d", "#ff7a3d"], ["#4dff88", "#1fb5ff"], ["#ff5d7a", "#ff9a5a"],
+      ["#ffb347", "#ff5e9c"], ["#7aa2ff", "#c07bff"], ["#ffe14d", "#ff8a3d"], ["#ff6b6b", "#ffa24d"],
+      ["#ff7ad9", "#7a5cff"], ["#5cf2ff", "#7a7aff"], ["#8affc1", "#3dc2ff"], ["#ffcf5c", "#ff6f91"], ["#5df0ff", "#4d7bff"]
+    ];
+    const STYLES = ["glass", "neon", "vinyl", "aurora"];
+    const STYLE_NAMES = { auto: "Tự động", glass: "Kính mờ", neon: "Neon", vinyl: "Đĩa than", aurora: "Cực quang" };
+    const MODES = ["auto", ...STYLES];
+    let modeIdx = 0, autoStyle = 0;
+
+    function applyStyle(name) {
+      document.body.dataset.style = name;
+      $("styleName").textContent = (MODES[modeIdx] === "auto" ? "Tự động · " : "") + STYLE_NAMES[name];
+    }
+
+    function applyTheme(i) {
+      const [a, b] = PALETTES[i % PALETTES.length];
+      const root = document.documentElement.style;
+      root.setProperty("--accent", a);
+      root.setProperty("--accent2", b);
+      document.querySelector('meta[name="theme-color"]').setAttribute("content", a);
+      if (MODES[modeIdx] === "auto") {
+        autoStyle = (autoStyle + 1) % STYLES.length;
+        applyStyle(STYLES[autoStyle]);
+      }
+    }
+
+    $("styleBtn").addEventListener("click", () => {
+      modeIdx = (modeIdx + 1) % MODES.length;
+      applyStyle(MODES[modeIdx] === "auto" ? STYLES[autoStyle] : MODES[modeIdx]);
+    });
+    applyStyle("glass");
+
     function setMediaSession(track) {
       if (!("mediaSession" in navigator)) return;
       const [artist, ...rest] = track.t.split(" - ");
@@ -246,6 +331,7 @@
       document.title = track.t + " · NCS";
       prevBtn.disabled = trail.length === 0;
       markActive();
+      applyTheme(current);
     }
 
     const listEl = $("list");
