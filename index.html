@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0f1a">
+  <title>NCS Nostalgia Player</title>
+  <meta name="description" content="Bấm nút loa để phát ngẫu nhiên một bài NCS hoài niệm.">
+  <style>
+    :root {
+      --bg: #0b0f1a;
+      --panel: #131a2b;
+      --line: #25304a;
+      --text: #e8ecf6;
+      --muted: #8a96b2;
+      --accent: #2ee6c5;
+    }
+    * { box-sizing: border-box; margin: 0; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    body { display: flex; align-items: flex-end; justify-content: center; padding: 16px; }
+
+    .player {
+      width: 100%; max-width: 720px;
+      display: flex; align-items: center; gap: 14px;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+      padding: 12px 16px;
+    }
+    .btn {
+      flex: none; display: grid; place-items: center;
+      width: 44px; height: 44px; border-radius: 50%;
+      border: 1px solid var(--line); background: transparent; color: var(--text);
+      cursor: pointer; transition: background .15s, transform .1s, border-color .15s;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn:active { transform: scale(.94); }
+    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .btn.speaker { width: 52px; height: 52px; background: var(--accent); border-color: var(--accent); color: var(--bg); }
+    .btn.speaker:hover { background: #5af0d6; }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+    .title { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .artist { font-size: 13px; color: var(--muted); }
+    .bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+    .bar > i { display: block; height: 100%; width: 0; background: var(--accent); }
+    .time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+
+    .eq { display: none; gap: 2px; align-items: flex-end; height: 16px; }
+    .playing .eq { display: inline-flex; }
+    .eq i { width: 3px; background: var(--accent); animation: eq 0.9s ease-in-out infinite; }
+    .eq i:nth-child(2) { animation-delay: .2s; }
+    .eq i:nth-child(3) { animation-delay: .4s; }
+    @keyframes eq { 0%, 100% { height: 4px; } 50% { height: 16px; } }
+    @media (prefers-reduced-motion: reduce) { .eq i { animation: none; height: 10px; } }
+
+    #yt { position: fixed; width: 1px; height: 1px; left: -10px; top: -10px; opacity: 0; pointer-events: none; }
+    @media (max-width: 480px) { .time { display: none; } }
+  </style>
+</head>
+<body>
+  <main class="player" id="player" aria-label="Trình phát nhạc NCS">
+    <button class="btn speaker" id="speaker" type="button" aria-label="Phát nhạc NCS ngẫu nhiên">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+    </button>
+    <button class="btn" id="next" type="button" aria-label="Bài tiếp theo" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14l10-7L5 5z"/><path d="M19 5v14"/></svg>
+    </button>
+    <div class="info">
+      <div class="title" id="title" aria-live="polite">Bấm nút loa để nghe NCS hoài niệm</div>
+      <div class="artist"><span id="artist">NoCopyrightSounds</span> <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></div>
+      <div class="bar" role="progressbar" aria-label="Tiến độ bài hát" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="fill"></i></div>
+    </div>
+    <div class="time" id="time">0:00</div>
+  </main>
+  <div id="yt"></div>
+
+  <script>
+    const TRACKS = [
+      { id: "3nQNiWdeH2Q", title: "Heroes Tonight", artist: "Janji ft. Johnning" },
+      { id: "TW9d8vYrVFQ", title: "Sky High", artist: "Elektronomia" },
+      { id: "J2X5mJ3HDYE", title: "Invincible", artist: "DEAF KEV" },
+      { id: "jK2aIUmmdP4", title: "My Heart", artist: "Different Heaven & EH!DE" },
+      { id: "K4DyBUG242c", title: "On & On", artist: "Cartoon, Jéja ft. Daniel Levi" },
+      { id: "p7ZsBPK656s", title: "Blank", artist: "Disfigure" },
+      { id: "x_OwcYTNbHs", title: "Firefly", artist: "Jim Yosef" },
+      { id: "yJg-Y5byMMw", title: "Mortals", artist: "Warriyo ft. Laura Brehm" },
+      { id: "6FNHe3kf8_s", title: "Nekozilla", artist: "Different Heaven" },
+      { id: "__CRWE-L45k", title: "Symbolism", artist: "Electro-Light" },
+      { id: "n4tK7LYFxI0", title: "Shine", artist: "Spektrem" },
+      { id: "q1ULJ92aldE", title: "Feel Good", artist: "Syn Cole" },
+      { id: "S19UcWdOA-I", title: "Fearless pt.II", artist: "Lost Sky ft. Chris Linton" }
+    ];
+
+    const $ = (id) => document.getElementById(id);
+    const playerEl = $("player"), speaker = $("speaker"), nextBtn = $("next");
+    let yt = null, ready = false, started = false, queue = [], current = null, tick = null;
+
+    const ICON_SPEAKER = speaker.innerHTML;
+    const ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14"/><path d="M16 5v14"/></svg>';
+
+    function nextRandom() {
+      if (queue.length === 0) {
+        queue = TRACKS.map((_, i) => i).sort(() => Math.random() - 0.5);
+        if (queue[0] === current && queue.length > 1) queue.push(queue.shift());
+      }
+      return queue.shift();
+    }
+
+    function playNext() {
+      if (!ready) return;
+      current = nextRandom();
+      const t = TRACKS[current];
+      $("title").textContent = t.title;
+      $("artist").textContent = t.artist + " · NCS";
+      $("fill").style.width = "0%";
+      yt.loadVideoById(t.id);
+    }
+
+    function fmt(s) { s = Math.floor(s || 0); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+
+    function setPlaying(on) {
+      playerEl.classList.toggle("playing", on);
+      speaker.innerHTML = on ? ICON_PAUSE : ICON_SPEAKER;
+      speaker.setAttribute("aria-label", on ? "Tạm dừng" : started ? "Tiếp tục phát" : "Phát nhạc NCS ngẫu nhiên");
+    }
+
+    function onYouTubeIframeAPIReady() {
+      yt = new YT.Player("yt", {
+        width: "200", height: "200",
+        playerVars: { playsinline: 1, controls: 0 },
+        events: {
+          onReady: () => { ready = true; },
+          onStateChange: (e) => {
+            if (e.data === YT.PlayerState.PLAYING) setPlaying(true);
+            else if (e.data === YT.PlayerState.PAUSED) setPlaying(false);
+            else if (e.data === YT.PlayerState.ENDED) playNext();
+          },
+          onError: () => playNext()
+        }
+      });
+    }
+    window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
+
+    speaker.addEventListener("click", () => {
+      if (!ready) return;
+      if (!started) {
+        started = true;
+        nextBtn.disabled = false;
+        playNext();
+        return;
+      }
+      yt.getPlayerState() === YT.PlayerState.PLAYING ? yt.pauseVideo() : yt.playVideo();
+    });
+    nextBtn.addEventListener("click", playNext);
+
+    tick = setInterval(() => {
+      if (!ready || !started || !yt.getDuration) return;
+      const d = yt.getDuration(), c = yt.getCurrentTime();
+      if (!d) return;
+      const pct = Math.min(100, (c / d) * 100);
+      $("fill").style.width = pct + "%";
+      document.querySelector(".bar").setAttribute("aria-valuenow", Math.round(pct));
+      $("time").textContent = fmt(c) + " / " + fmt(d);
+    }, 500);
+
+    const s = document.createElement("script");
+    s.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(s);
+  </script>
+</body>
+</html>
