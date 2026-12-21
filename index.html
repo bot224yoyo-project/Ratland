@@ -32,8 +32,10 @@
     button:active { transform: scale(.94); }
     .speaker { width: 52px; height: 52px; background: var(--accent); color: #04130e; flex: none; }
     .speaker:hover { background: #6bfad6; }
-    .next, .mute { width: 40px; height: 40px; flex: none; }
-    .next:hover, .mute:hover { background: var(--line); }
+    .next, .prev, .mute { width: 40px; height: 40px; flex: none; }
+    .next:hover, .prev:hover, .mute:hover { background: var(--line); }
+    .prev:disabled { opacity: .35; cursor: default; pointer-events: none; }
+    .label { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); margin-bottom: 2px; }
     svg { width: 22px; height: 22px; fill: currentColor; }
     .speaker.playing svg.wave { display: none; }
     .speaker:not(.playing) svg.pause { display: none; }
@@ -59,10 +61,14 @@
           <svg class="wave" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z"/></svg>
           <svg class="pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
         </button>
-        <div class="info">
+        <div class="info" aria-live="polite">
+          <div class="label" id="label">Chưa phát</div>
           <div class="title" id="title">Bấm nút loa để phát nhạc</div>
           <div class="sub" id="sub">NCS hoài niệm, chọn ngẫu nhiên</div>
         </div>
+        <button class="prev" id="prev" aria-label="Bài trước" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6v12l-8.5-6L18 6zM8 6v12H6V6h2z"/></svg>
+        </button>
         <button class="next" id="next" aria-label="Bài tiếp theo">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
         </button>
@@ -111,13 +117,28 @@
       return i;
     }
 
-    function playRandom() {
-      if (!ready) { pendingStart = true; return; }
-      current = randomIndex();
+    const trail = [], prevBtn = $("prev");
+
+    function playIndex(i) {
+      current = i;
       const track = TRACKS[current];
       player.loadVideoById(track.id);
+      $("label").textContent = "Đang phát";
       $("title").textContent = track.t;
       $("sub").textContent = "NoCopyrightSounds";
+      document.title = track.t + " · NCS";
+      prevBtn.disabled = trail.length === 0;
+    }
+
+    function playRandom() {
+      if (!ready) { pendingStart = true; return; }
+      if (current !== -1) trail.push(current);
+      playIndex(randomIndex());
+    }
+
+    function playPrev() {
+      if (!ready || trail.length === 0) return;
+      playIndex(trail.pop());
     }
 
     function updateVolumeUI() {
@@ -169,6 +190,7 @@
     });
 
     $("next").addEventListener("click", playRandom);
+    prevBtn.addEventListener("click", playPrev);
 
     volume.addEventListener("input", () => {
       if (ready) player.setVolume(Number(volume.value));
