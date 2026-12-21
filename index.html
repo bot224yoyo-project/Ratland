@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b0d14">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="cover-idle.png">
   <title>NCS Nostalgia Player</title>
   <meta name="description" content="Bấm nút loa để phát ngẫu nhiên một bài NCS siêu hoài niệm.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -130,6 +132,9 @@
     .style-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .style-btn i { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2)); }
 
+    .install-btn { right: auto; left: 12px; color: #04130e; background: linear-gradient(135deg, var(--accent), var(--accent2)); border: 0; font-weight: 600; }
+    .install-btn[hidden] { display: none; }
+
     /* Style: neon */
     [data-style="neon"] { --panel: rgba(8, 10, 18, .82); }
     [data-style="neon"] .player, [data-style="neon"] .list, [data-style="neon"] .cover {
@@ -169,6 +174,7 @@
 <body>
   <div class="backdrop" aria-hidden="true"><i id="backdrop"></i></div>
   <button class="style-btn" id="styleBtn" type="button" aria-label="Đổi phong cách giao diện"><i aria-hidden="true"></i><span id="styleName">Tự động</span></button>
+  <button class="style-btn install-btn" id="installBtn" type="button" hidden>Cài ứng dụng</button>
   <main id="app">
     <div class="cover">
       <img id="art" src="cover-idle.png" alt="Ảnh bìa bài hát" width="640" height="640">
@@ -466,6 +472,23 @@
     });
 
     updateVolumeUI();
+
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+    let installEvent = null;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      installEvent = e;
+      $("installBtn").hidden = false;
+    });
+    $("installBtn").addEventListener("click", async () => {
+      if (!installEvent) return;
+      installEvent.prompt();
+      await installEvent.userChoice;
+      installEvent = null;
+      $("installBtn").hidden = true;
+    });
+    window.addEventListener("appinstalled", () => { $("installBtn").hidden = true; });
+
     const s = document.createElement("script");
     s.src = "https://www.youtube.com/iframe_api";
     document.head.appendChild(s);
