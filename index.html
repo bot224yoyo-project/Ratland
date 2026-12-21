@@ -257,6 +257,21 @@
 
     let userPaused = false;
 
+    // A silent looping <audio> keeps the page registered as a media player, so the
+    // browser keeps it alive in the background and shows lock-screen controls.
+    const keepAlive = (() => {
+      const rate = 8000, n = rate, buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+      const str = (o, s) => [...s].forEach((c, k) => v.setUint8(o + k, c.charCodeAt(0)));
+      str(0, "RIFF"); v.setUint32(4, 36 + n, true); str(8, "WAVEfmt ");
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+      str(36, "data"); v.setUint32(40, n, true);
+      new Uint8Array(buf, 44).fill(128);
+      const a = new Audio(URL.createObjectURL(new Blob([buf], { type: "audio/wav" })));
+      a.loop = true; a.volume = 0.01;
+      return a;
+    })();
+
     const PALETTES = [
       ["#3df5c4", "#2b8cff"], ["#ffd84d", "#ff7a3d"], ["#4dff88", "#1fb5ff"], ["#ff5d7a", "#ff9a5a"],
       ["#ffb347", "#ff5e9c"], ["#7aa2ff", "#c07bff"], ["#ffe14d", "#ff8a3d"], ["#ff6b6b", "#ffa24d"],
@@ -396,7 +411,9 @@
       app.classList.toggle("playing", on);
       speaker.setAttribute("aria-label", on ? "Tạm dừng" : "Phát");
       if ("mediaSession" in navigator) navigator.mediaSession.playbackState = on ? "playing" : "paused";
-      if (e.data === S.PAUSED && document.hidden && !userPaused) player.playVideo();
+      if (on) keepAlive.play().catch(() => {});
+      else if (userPaused) keepAlive.pause();
+      if (e.data === S.PAUSED && !userPaused) player.playVideo();
       if (e.data === S.ENDED) playRandom();
     }
 
@@ -422,6 +439,13 @@
     };
 
     speaker.addEventListener("click", togglePlay);
+
+    setInterval(() => {
+      if (!ready || current === -1 || userPaused) return;
+      const st = player.getPlayerState();
+      if (st === YT.PlayerState.PAUSED || st === YT.PlayerState.CUED) player.playVideo();
+      if (keepAlive.paused) keepAlive.play().catch(() => {});
+    }, 2000);
 
     document.addEventListener("visibilitychange", () => {
       if (ready && current !== -1 && !userPaused && player.getPlayerState() === YT.PlayerState.PAUSED) player.playVideo();
