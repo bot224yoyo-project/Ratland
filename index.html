@@ -97,6 +97,8 @@
     .list { width: 100%; max-width: 420px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px;
       padding: 14px 8px 8px; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
     .list h2 { margin: 0 12px 8px; font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+    .yt-link { display: block; margin: 0 12px 10px; font-size: 13px; color: var(--accent); text-decoration: none; }
+    .yt-link:hover { text-decoration: underline; }
     .list ul { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
     .list li button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 10px;
       border-radius: 14px; cursor: pointer; transition: background .15s; }
@@ -217,6 +219,7 @@
 
     <section class="list" aria-label="Danh sách nhạc">
       <h2>Danh sách nhạc</h2>
+      <a class="yt-link" id="ytLink" href="https://www.youtube.com" target="_blank" rel="noopener">Mở cả danh sách trong YouTube để nghe nền</a>
       <ul id="list"></ul>
     </section>
   </main>
@@ -236,7 +239,28 @@
       { id: "__CRWE-L45k", t: "Electro-Light - Symbolism" },
       { id: "n4tK7LYFxI0", t: "Spektrem - Shine" },
       { id: "q1ULJ92aldE", t: "Syn Cole - Feel Good" },
-      { id: "S19UcWdOA-I", t: "Lost Sky - Fearless pt.II" }
+      { id: "S19UcWdOA-I", t: "Lost Sky - Fearless pt.II" },
+      { id: "FkKjZz2vpy4", t: "Itro - Panda" },
+      { id: "cNcy3J4x62M", t: "Elektronomia - Limitless" },
+      { id: "fzNMd3Tu1Zw", t: "Elektronomia - Energy" },
+      { id: "cvl8e2se8Q4", t: "Vanze - Survive" },
+      { id: "Nl_4MWNh08I", t: "Rival x Cadmium - Seasons" },
+      { id: "B3-g4BRhsHE", t: "Facading - You and Me" },
+      { id: "zyXmsVwZqX4", t: "Cartoon, Jéja - Why We Lose" },
+      { id: "mSLuJYtl89Y", t: "Lensko - Let's Go!" },
+      { id: "LHvYrn3FAgI", t: "Unknown Brain - Superhero" },
+      { id: "9iHM6X6uUH8", t: "Jim Yosef - Link" },
+      { id: "1WP_YLn1D1c", t: "Jim Yosef - Eclipse" },
+      { id: "vBGiFtb8Rpw", t: "Culture Code - Make Me Move" },
+      { id: "ZynbJWCjJxg", t: "Waysons - Daydream" },
+      { id: "QglaLzo_aPk", t: "Julius Dreisig & Zeus X Crona - Invisible" },
+      { id: "13ARO0HDZsQ", t: "Different Heaven - Safe And Sound" },
+      { id: "NDhxjHP77sU", t: "Kovan - Thrill Is Gone" },
+      { id: "L7kF4MXXCoA", t: "Lost Sky - Dreams pt. II" },
+      { id: "WfluodjOkOk", t: "Kisma - We Are" },
+      { id: "7S85apx0_EI", t: "T & Sugah - For You" },
+      { id: "hECg1-wUyKg", t: "Marin Hoxha & Caravn - Eternal" },
+      { id: "pZzSq8WfsKo", t: "Syn Cole - Gizmo" }
     ];
 
     const $ = (id) => document.getElementById(id);
@@ -418,6 +442,9 @@
       li.querySelector("button").addEventListener("click", () => playAt(i));
       listEl.appendChild(li);
     });
+
+    $("ytLink").href = "https://www.youtube.com/watch_videos?video_ids=" +
+      TRACKS.map((t) => t.id).sort(() => Math.random() - 0.5).slice(0, 50).join(",");
 
     function markActive() {
       [...listEl.children].forEach((li, i) => {
