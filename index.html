@@ -241,7 +241,13 @@
 
     const $ = (id) => document.getElementById(id);
     const speaker = $("speaker"), volume = $("volume"), muteBtn = $("mute"), app = $("app");
-    let player = null, ready = false, pendingStart = false, current = -1, lastVolume = 70, timer = null;
+    let player = null, ready = false, current = -1, lastVolume = 70;
+
+    // Tracks with a local file in audio/ play through a real <audio> element, which
+    // browsers keep alive in the background far more reliably than an embedded YouTube iframe.
+    const audioEl = new Audio();
+    audioEl.preload = "auto";
+    let mode = "yt";
 
     const fmt = (s) => { s = Math.floor(s || 0); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 
@@ -323,27 +329,72 @@
       });
     }
 
+    const isPlaying = () => mode === "mp3" ? !audioEl.paused : ready && player.getPlayerState() === YT.PlayerState.PLAYING;
+    const enginePlay = () => { if (mode === "mp3") audioEl.play().catch(() => {}); else if (ready) player.playVideo(); };
+    const enginePause = () => { if (mode === "mp3") audioEl.pause(); else if (ready) player.pauseVideo(); };
+
+    function engineLoad(track) {
+      if (track.src) {
+        mode = "mp3";
+        if (ready) player.stopVideo();
+        keepAlive.pause();
+        audioEl.src = track.src;
+        audioEl.volume = Number(volume.value) / 100;
+        audioEl.play().catch(() => setPlayingUI(false));
+      } else {
+        mode = "yt";
+        audioEl.pause();
+        player.loadVideoById(track.id);
+      }
+    }
+
+    function setPlayingUI(on) {
+      speaker.classList.toggle("playing", on);
+      app.classList.toggle("playing", on);
+      speaker.setAttribute("aria-label", on ? "Tạm dừng" : "Phát");
+      if ("mediaSession" in navigator) navigator.mediaSession.playbackState = on ? "playing" : "paused";
+    }
+
+    audioEl.addEventListener("play", () => setPlayingUI(true));
+    audioEl.addEventListener("pause", () => { if (mode === "mp3") setPlayingUI(false); });
+    audioEl.addEventListener("ended", () => playRandom());
+    audioEl.addEventListener("error", () => {
+      const track = TRACKS[current];
+      if (mode !== "mp3" || !track) return;
+      track.src = null;
+      engineLoad(track);
+    });
+
     function togglePlay() {
       if (current === -1) return playRandom();
-      if (!ready) return;
-      if (player.getPlayerState() === YT.PlayerState.PLAYING) { userPaused = true; player.pauseVideo(); }
-      else { userPaused = false; player.playVideo(); }
+      if (mode === "yt" && !ready) return;
+      if (isPlaying()) { userPaused = true; enginePause(); }
+      else { userPaused = false; enginePlay(); }
     }
 
     function initMediaKeys() {
       if (!("mediaSession" in navigator)) return;
       const set = (a, fn) => { try { navigator.mediaSession.setActionHandler(a, fn); } catch (e) {} };
-      set("play", () => { userPaused = false; if (current === -1) playRandom(); else player.playVideo(); });
-      set("pause", () => { userPaused = true; player.pauseVideo(); });
+      set("play", () => { userPaused = false; if (current === -1) playRandom(); else enginePlay(); });
+      set("pause", () => { userPaused = true; enginePause(); });
       set("previoustrack", () => playPrev());
       set("nexttrack", () => playRandom());
     }
+    initMediaKeys();
+
+    fetch("audio/index.json").then((r) => (r.ok ? r.json() : [])).then((files) => {
+      files.forEach((f) => {
+        const t = TRACKS.find((x) => x.id === f.replace(/\.[^.]+$/, ""));
+        if (t) t.src = "audio/" + f;
+      });
+    }).catch(() => {});
 
     function playIndex(i) {
+      const track = TRACKS[i];
+      if (!track.src && !ready) { pendingIndex = i; return; }
       current = i;
       userPaused = false;
-      const track = TRACKS[current];
-      player.loadVideoById(track.id);
+      engineLoad(track);
       setMediaSession(track);
       showArt(track.id);
       $("label").textContent = "Đang phát";
@@ -375,22 +426,20 @@
       });
     }
 
-    let pendingIndex = null;
+    var pendingIndex = null;
     function playAt(i) {
-      if (!ready) { pendingIndex = i; return; }
       if (i === current) return togglePlay();
       if (current !== -1) trail.push(current);
       playIndex(i);
     }
 
     function playRandom() {
-      if (!ready) { pendingStart = true; return; }
       if (current !== -1) trail.push(current);
       playIndex(randomIndex());
     }
 
     function playPrev() {
-      if (!ready || trail.length === 0) return;
+      if (trail.length === 0) return;
       playIndex(trail.pop());
     }
 
@@ -403,20 +452,20 @@
     }
 
     function tick() {
-      if (!ready || !player.getDuration) return;
-      const d = player.getDuration(), c = player.getCurrentTime();
+      let d = 0, c = 0;
+      if (mode === "mp3") { d = audioEl.duration || 0; c = audioEl.currentTime; }
+      else if (ready && player.getDuration) { d = player.getDuration(); c = player.getCurrentTime(); }
       $("cur").textContent = fmt(c);
       $("dur").textContent = fmt(d);
       $("fill").style.width = d ? (c / d) * 100 + "%" : "0";
     }
+    setInterval(tick, 500);
 
     function onStateChange(e) {
+      if (mode !== "yt") return;
       const S = YT.PlayerState;
       const on = e.data === S.PLAYING || e.data === S.BUFFERING;
-      speaker.classList.toggle("playing", on);
-      app.classList.toggle("playing", on);
-      speaker.setAttribute("aria-label", on ? "Tạm dừng" : "Phát");
-      if ("mediaSession" in navigator) navigator.mediaSession.playbackState = on ? "playing" : "paused";
+      setPlayingUI(on);
       if (on) keepAlive.play().catch(() => {});
       else if (userPaused) keepAlive.pause();
       if (e.data === S.PAUSED && !userPaused) player.playVideo();
@@ -433,10 +482,7 @@
           onReady: () => {
             ready = true;
             player.setVolume(Number(volume.value));
-            timer = setInterval(tick, 500);
-            initMediaKeys();
-            if (pendingIndex !== null) { const i = pendingIndex; pendingIndex = null; playAt(i); }
-            else if (pendingStart) { pendingStart = false; playRandom(); }
+            if (pendingIndex !== null) { const i = pendingIndex; pendingIndex = null; playIndex(i); }
           },
           onStateChange,
           onError
@@ -447,20 +493,21 @@
     speaker.addEventListener("click", togglePlay);
 
     setInterval(() => {
-      if (!ready || current === -1 || userPaused) return;
+      if (mode !== "yt" || !ready || current === -1 || userPaused) return;
       const st = player.getPlayerState();
       if (st === YT.PlayerState.PAUSED || st === YT.PlayerState.CUED) player.playVideo();
       if (keepAlive.paused) keepAlive.play().catch(() => {});
     }, 2000);
 
     document.addEventListener("visibilitychange", () => {
-      if (ready && current !== -1 && !userPaused && player.getPlayerState() === YT.PlayerState.PAUSED) player.playVideo();
+      if (mode === "yt" && ready && current !== -1 && !userPaused && player.getPlayerState() === YT.PlayerState.PAUSED) player.playVideo();
     });
 
     $("next").addEventListener("click", playRandom);
     prevBtn.addEventListener("click", playPrev);
 
     volume.addEventListener("input", () => {
+      audioEl.volume = Number(volume.value) / 100;
       if (ready) player.setVolume(Number(volume.value));
       if (Number(volume.value) > 0) lastVolume = Number(volume.value);
       updateVolumeUI();
