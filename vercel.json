@@ -1,5 +1,0 @@
-{
-  "installCommand": "python3 -m pip install pygbag --break-system-packages",
-  "buildCommand": "python3 -m pygbag --build . && mkdir -p public && cp -r build/web public/play && cp landing.html public/index.html",
-  "outputDirectory": "public"
-}
