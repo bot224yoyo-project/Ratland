@@ -1,0 +1,13 @@
+{
+  "name": "NCS Nostalgia Player",
+  "short_name": "NCS Player",
+  "description": "Phát ngẫu nhiên nhạc NCS hoài niệm.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0d14",
+  "theme_color": "#0b0d14",
+  "icons": [
+    { "src": "cover-idle.png", "sizes": "192x192 512x512 1024x1024", "type": "image/png", "purpose": "any" }
+  ]
+}
